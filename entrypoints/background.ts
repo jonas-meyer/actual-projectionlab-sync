@@ -45,15 +45,20 @@ async function pushCurrentBalances(
   mapping: Mapping,
   currentByActualId: Map<string, number>,
   plById: Map<string, PlAccountRef>,
-): Promise<number> {
+): Promise<{ updated: number; missing: number }> {
   let updated = 0;
+  let missing = 0;
   for (const [plId, cents] of sumBalancesByPlAccount(mapping, currentByActualId)) {
     const account = plById.get(plId);
-    if (!account) continue;
+    // Archived or deleted in PL after it was mapped.
+    if (!account) {
+      missing += 1;
+      continue;
+    }
     await updateAccountValues(account, cents / 100, plKey);
     updated += 1;
   }
-  return updated;
+  return { updated, missing };
 }
 
 async function runSync(): Promise<SyncResult> {
@@ -71,8 +76,18 @@ async function runSync(): Promise<SyncResult> {
     ]);
     const plById = new Map<string, PlAccountRef>(plAccounts.map((p) => [p.id, p]));
     const currentByActualId = new Map(balances.map((b) => [b.account, b.balance]));
-    const updated = await pushCurrentBalances(settings.plKey, mapping, currentByActualId, plById);
-    return { ok: true, detail: `Updated ${updated} ProjectionLab account(s) from Actual.` };
+    const { updated, missing } = await pushCurrentBalances(
+      settings.plKey,
+      mapping,
+      currentByActualId,
+      plById,
+    );
+    const detail = `Updated ${updated} ProjectionLab account(s) from Actual.`;
+    if (missing === 0) return { ok: true, detail };
+    return {
+      ok: true,
+      detail: `${detail} ${missing} mapped account(s) no longer exist in ProjectionLab. Open "Map accounts" to relink.`,
+    };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
