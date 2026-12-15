@@ -1,6 +1,6 @@
 # Privacy Policy: Actual Budget → ProjectionLab Sync
 
-**Last updated:** 2026-05-31
+**Last updated:** 2026-12-15
 
 This browser extension syncs your Actual Budget account balances into ProjectionLab. It is
 designed so your financial data flows only between services **you** control.
@@ -18,9 +18,9 @@ server operated by the developer:
 
 ## What it transmits, and to whom
 
-- **Your bridge.** The extension requests account balances and transaction history from the
+- **Your bridge.** The extension requests account balances from the
   bridge URL **you** configure. That bridge talks to **your** Actual Budget server.
-- **ProjectionLab.** Balances and net-worth history are written into ProjectionLab through its
+- **ProjectionLab.** Balances are written into ProjectionLab through its
   official Plugin API, executed inside your open ProjectionLab tab using the Plugin key you
   provide.
 

@@ -38,7 +38,7 @@ fly deploy -c fly.http-api.example.toml
 - **Pin the image version** (e.g. `:26.5.2`, the current latest), not `:latest`, and
   match it roughly to your Actual server version so an upstream change can't silently
   break sync.
-- **`EXPERIMENTAL_OPERATIONS_ENABLED=true`**: the extension reads balances and history
+- **`EXPERIMENTAL_OPERATIONS_ENABLED=true`**: the extension reads balances
   through the bridge's `run-query` (ActualQL) endpoint, which actual-http-api treats as
   an experimental operation. It defaults to on upstream, but the examples set it
   explicitly so the bridge can't be left without it; if it's off, sync fails with `501`.
