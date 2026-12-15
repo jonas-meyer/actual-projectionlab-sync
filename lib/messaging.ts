@@ -4,8 +4,6 @@ import type { MapperData, SyncResult } from './types';
 
 export interface ProtocolMap {
   syncNow(): SyncResult;
-  backfillPreview(): SyncResult;
-  backfillApply(): SyncResult;
   getMapperData(): MapperData;
 }
 
