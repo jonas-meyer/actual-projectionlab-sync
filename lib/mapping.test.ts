@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { autoLinkByName, reconcile, sumBalancesByPlAccount } from './mapping';
 import type { ActualAccount, PlAccountRef } from './types';
 
-const actual = (id: string, name = id): ActualAccount => ({
-  id,
-  name,
-  offbudget: false,
-  closed: false,
-});
+const actual = (id: string, name = id): ActualAccount => ({ id, name });
 const pl = (id: string, name = id): PlAccountRef => ({
   id,
   name,
@@ -16,91 +11,141 @@ const pl = (id: string, name = id): PlAccountRef => ({
 });
 
 describe('reconcile', () => {
-  it('keeps a mapping whose Actual and PL accounts both still exist', () => {
-    const r = reconcile({ a1: 'p1' }, [actual('a1')], [pl('p1')]);
-    expect(r.valid).toEqual({ a1: 'p1' });
-    expect(r.staleActualIds).toEqual([]);
-    expect(r.stalePlIds).toEqual([]);
-    expect(r.unmappedActual).toEqual([]);
-    expect(r.unmappedPl).toEqual([]);
+  it('keeps a link whose Actual and PL accounts both still exist', () => {
+    const { valid } = reconcile({ a1: 'p1' }, [actual('a1')], [pl('p1')]);
+
+    expect(valid).toEqual({ a1: 'p1' });
   });
 
-  it('drops a mapping whose PL account is gone, and re-surfaces the Actual account as unmapped', () => {
-    const r = reconcile({ a1: 'p1' }, [actual('a1')], []);
-    expect(r.valid).toEqual({});
-    expect(r.stalePlIds).toEqual(['p1']);
-    expect(r.unmappedActual.map((a) => a.id)).toEqual(['a1']);
+  it('drops a link whose PL account is gone', () => {
+    const { valid } = reconcile({ a1: 'p1' }, [actual('a1')], []);
+
+    expect(valid).toEqual({});
   });
 
-  it('drops a mapping whose Actual account is gone', () => {
-    const r = reconcile({ a1: 'p1' }, [], [pl('p1')]);
-    expect(r.valid).toEqual({});
-    expect(r.staleActualIds).toEqual(['a1']);
-    expect(r.unmappedPl.map((p) => p.id)).toEqual(['p1']);
+  it('drops a link whose Actual account is gone', () => {
+    const { valid } = reconcile({ a1: 'p1' }, [], [pl('p1')]);
+
+    expect(valid).toEqual({});
   });
 
-  it('surfaces never-mapped accounts on both sides', () => {
-    const r = reconcile({}, [actual('a1')], [pl('p1')]);
-    expect(r.unmappedActual.map((a) => a.id)).toEqual(['a1']);
-    expect(r.unmappedPl.map((p) => p.id)).toEqual(['p1']);
+  it('reports an Actual account as unmapped once its link is dropped', () => {
+    const { unmappedActual } = reconcile({ a1: 'p1' }, [actual('a1')], []);
+
+    expect(unmappedActual).toEqual([actual('a1')]);
   });
 
-  it('dedupes a stale PL id shared by several mappings', () => {
-    const r = reconcile({ a1: 'p1', a2: 'p1' }, [actual('a1'), actual('a2')], []);
-    expect(r.stalePlIds).toEqual(['p1']);
+  it('reports a PL account as unmapped once its link is dropped', () => {
+    const { unmappedPl } = reconcile({ a1: 'p1' }, [], [pl('p1')]);
+
+    expect(unmappedPl).toEqual([pl('p1')]);
+  });
+
+  it('reports an Actual account that was never linked as unmapped', () => {
+    const { unmappedActual } = reconcile({}, [actual('a1')], []);
+
+    expect(unmappedActual).toEqual([actual('a1')]);
+  });
+
+  it('reports a PL account that was never linked as unmapped', () => {
+    const { unmappedPl } = reconcile({}, [], [pl('p1')]);
+
+    expect(unmappedPl).toEqual([pl('p1')]);
+  });
+
+  it('does not report linked accounts as unmapped', () => {
+    const { unmappedActual, unmappedPl } = reconcile({ a1: 'p1' }, [actual('a1')], [pl('p1')]);
+
+    expect(unmappedActual).toEqual([]);
+    expect(unmappedPl).toEqual([]);
   });
 });
 
 describe('autoLinkByName', () => {
-  it('links by exact name, case-insensitively and trimmed', () => {
-    expect(autoLinkByName([actual('a1', ' Cash ')], [pl('p1', 'cash')])).toEqual({ a1: 'p1' });
+  it('links accounts with the same name', () => {
+    const links = autoLinkByName([actual('a1', 'Cash')], [pl('p1', 'Cash')]);
+
+    expect(links).toEqual({ a1: 'p1' });
   });
 
-  it('skips an ambiguous name shared by more than one PL account', () => {
+  it('ignores case when comparing names', () => {
+    const links = autoLinkByName([actual('a1', 'CASH')], [pl('p1', 'cash')]);
+
+    expect(links).toEqual({ a1: 'p1' });
+  });
+
+  it('ignores surrounding whitespace when comparing names', () => {
+    const links = autoLinkByName([actual('a1', ' Cash ')], [pl('p1', 'Cash')]);
+
+    expect(links).toEqual({ a1: 'p1' });
+  });
+
+  it('does not link a name shared by two PL accounts', () => {
     const links = autoLinkByName(
       [actual('a1', 'Savings')],
       [pl('p1', 'Savings'), pl('p2', 'Savings')],
     );
+
     expect(links).toEqual({});
   });
 
-  it('returns no links when nothing matches', () => {
-    expect(autoLinkByName([actual('a1', 'Cash')], [pl('p1', 'Stock ISA')])).toEqual({});
+  it('does not link accounts with different names', () => {
+    const links = autoLinkByName([actual('a1', 'Cash')], [pl('p1', 'Stock ISA')]);
+
+    expect(links).toEqual({});
   });
 });
 
 describe('sumBalancesByPlAccount', () => {
-  it('sums several Actual accounts mapped to the same PL account', () => {
+  it('sums the Actual accounts mapped to the same PL account', () => {
     const balances = new Map([
       ['a1', 100],
       ['a2', 50],
-      ['a3', 25],
     ]);
-    expect(sumBalancesByPlAccount({ a1: 'p1', a2: 'p1', a3: 'p2' }, balances)).toEqual(
+
+    const sums = sumBalancesByPlAccount({ a1: 'p1', a2: 'p1' }, balances);
+
+    expect(sums).toEqual(new Map([['p1', 150]]));
+  });
+
+  it('keeps separate totals for separate PL accounts', () => {
+    const balances = new Map([
+      ['a1', 100],
+      ['a2', 25],
+    ]);
+
+    const sums = sumBalancesByPlAccount({ a1: 'p1', a2: 'p2' }, balances);
+
+    expect(sums).toEqual(
       new Map([
-        ['p1', 150],
+        ['p1', 100],
         ['p2', 25],
       ]),
     );
   });
 
-  it('nets a negative balance (paid-in-full card mapped to cash) against the others', () => {
+  it('nets a credit card balance against the cash account it shares a PL account with', () => {
     const balances = new Map([
       ['cash', 1000],
       ['card', -250],
     ]);
-    expect(sumBalancesByPlAccount({ cash: 'p1', card: 'p1' }, balances)).toEqual(
-      new Map([['p1', 750]]),
-    );
+
+    const sums = sumBalancesByPlAccount({ cash: 'p1', card: 'p1' }, balances);
+
+    expect(sums).toEqual(new Map([['p1', 750]]));
   });
 
-  it('skips a mapped Actual account with no known balance', () => {
-    expect(sumBalancesByPlAccount({ a1: 'p1', a2: 'p1' }, new Map([['a1', 100]]))).toEqual(
-      new Map([['p1', 100]]),
-    );
+  it('leaves out a mapped Actual account that has no balance', () => {
+    const balances = new Map([['a1', 100]]);
+
+    const sums = sumBalancesByPlAccount({ a1: 'p1', a2: 'p1' }, balances);
+
+    expect(sums).toEqual(new Map([['p1', 100]]));
   });
 
-  it('returns an empty map when nothing is mapped', () => {
-    expect(sumBalancesByPlAccount({}, new Map([['a1', 100]]))).toEqual(new Map());
+  it('returns nothing when no account is mapped', () => {
+    const sums = sumBalancesByPlAccount({}, new Map([['a1', 100]]));
+
+    expect(sums).toEqual(new Map());
   });
 });

@@ -16,8 +16,6 @@ export interface ActualResponse<T> {
 export interface ActualAccount {
   id: string;
   name: string;
-  offbudget: boolean;
-  closed: boolean;
 }
 
 // `balance` is integer minor units.

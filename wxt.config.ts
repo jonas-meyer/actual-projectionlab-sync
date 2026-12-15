@@ -12,7 +12,7 @@ export default defineConfig({
     host_permissions: PL_HOST_MATCHES,
     // User-configured bridge origin, requested at runtime (https, or http only for loopback).
     optional_host_permissions: ['https://*/*', 'http://localhost/*', 'http://127.0.0.1/*'],
-    // gecko.id is the permanent AMO id — set before the first Firefox submit, can't change after.
+    // gecko.id is permanent once submitted to AMO.
     ...(browser === 'firefox'
       ? {
           browser_specific_settings: {

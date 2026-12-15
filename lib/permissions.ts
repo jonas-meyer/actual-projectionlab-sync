@@ -1,15 +1,11 @@
-// Host-permission handling for the user-configured bridge origin.
-// The manifest declares a broad optional_host_permissions; we only ever grant
-// the specific bridge origin, requested at runtime. This is the pattern Chrome
-// recommends for hosts unknown at build time:
+// The bridge host is unknown at build time, so the manifest lists broad
+// optional_host_permissions and the bridge origin is requested at runtime:
 // https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions
 
 /**
- * Origin match pattern (e.g. "https://api.example.com/*") for a bridge URL, or null if
- * the URL is invalid or would send the bridge secrets over plaintext. Every bridge
- * request carries the API key (and encryption password), so http is allowed only for
- * loopback; a remote bridge must be https. These patterns are covered by the manifest's
- * optional_host_permissions, so permissions.request can actually grant them.
+ * Match pattern for the bridge origin, e.g. "https://api.example.com/*".
+ * Null for an invalid URL, or for http to anything but loopback: every bridge
+ * request carries the API key and encryption password.
  */
 export function bridgeOriginPattern(bridgeUrl: string): string | null {
   let url: URL;
@@ -23,14 +19,13 @@ export function bridgeOriginPattern(bridgeUrl: string): string | null {
   return `${url.origin}/*`;
 }
 
-/** Whether we already hold host permission for the bridge origin. */
 export async function hasBridgePermission(bridgeUrl: string): Promise<boolean> {
   const pattern = bridgeOriginPattern(bridgeUrl);
   if (!pattern) return false;
   return browser.permissions.contains({ origins: [pattern] });
 }
 
-/** Request host permission for the bridge origin. Idempotent; must be called within a user gesture. */
+/** Must be called within a user gesture. */
 export async function ensureBridgePermission(bridgeUrl: string): Promise<boolean> {
   const pattern = bridgeOriginPattern(bridgeUrl);
   if (!pattern) return false;
