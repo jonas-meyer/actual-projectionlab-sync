@@ -1,14 +1,12 @@
 // Bridge fetches run in the background worker to avoid page CORS.
-import { getAccountBalances, getMonthlyDeltas, listAccounts } from '@/lib/actualClient';
-import { buildBackfill, ymd } from '@/lib/backfill';
-import { bucketOfPlAccount } from '@/lib/buckets';
+import { getAccountBalances, listAccounts } from '@/lib/actualClient';
+import { ymd } from '@/lib/date';
 import { autoLinkByName, reconcile, sumBalancesByPlAccount } from '@/lib/mapping';
 import { onMessage } from '@/lib/messaging';
-import { exportData, listPlAccounts, restoreProgress, updateAccount } from '@/lib/plClient';
+import { listPlAccounts, updateAccountValues } from '@/lib/plClient';
 import { store } from '@/lib/storage';
 import type {
   ActualAccount,
-  Bucket,
   MapperData,
   Mapping,
   PlAccountRef,
@@ -18,8 +16,6 @@ import type {
 
 export default defineBackground(() => {
   onMessage('syncNow', runSync);
-  onMessage('backfillPreview', runBackfillPreview);
-  onMessage('backfillApply', runBackfillApply);
   onMessage('getMapperData', runGetMapperData);
 });
 
@@ -54,7 +50,7 @@ async function pushCurrentBalances(
   for (const [plId, cents] of sumBalancesByPlAccount(mapping, currentByActualId)) {
     const account = plById.get(plId);
     if (!account) continue;
-    await updateAccount(account, cents / 100, plKey);
+    await updateAccountValues(account, cents / 100, plKey);
     updated += 1;
   }
   return updated;
@@ -117,58 +113,6 @@ async function runGetMapperData(): Promise<MapperData> {
       plAccounts,
       note,
     };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-async function runBackfillPreview(): Promise<SyncResult> {
-  const gate = requireSettings(await store.settings.getValue());
-  if (!gate.ok) return gate;
-  try {
-    const data = await exportData(gate.settings.plKey);
-    return { ok: true, existingCount: data.progress?.data.length ?? 0 };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-async function runBackfillApply(): Promise<SyncResult> {
-  const gate = requireSettings(await store.settings.getValue());
-  if (!gate.ok) return gate;
-  const { settings } = gate;
-
-  try {
-    const [accounts, plAccounts] = await Promise.all([
-      listAccounts(settings),
-      listPlAccounts(settings.plKey),
-    ]);
-    const mapping = await store.mapping.getValue();
-    const plById = new Map<string, PlAccountRef>(plAccounts.map((p) => [p.id, p]));
-    const bucketFor = (account: ActualAccount, cents: number): Bucket => {
-      const pl = plById.get(mapping[account.id] ?? '');
-      if (pl) return bucketOfPlAccount(pl);
-      return cents < 0 ? 'debt' : 'savings';
-    };
-
-    // ymd(now) drops future-dated txns, matching the balance Actual displays.
-    const now = new Date();
-    const deltas = await getMonthlyDeltas(settings, ymd(now));
-    const { points, currentByActualId } = buildBackfill(deltas, accounts, now, bucketFor);
-    if (points.length === 0) {
-      return {
-        ok: false,
-        error: 'No transactions found to backfill. Check the bridge URL and Sync ID.',
-      };
-    }
-
-    const updated = await pushCurrentBalances(settings.plKey, mapping, currentByActualId, plById);
-    await restoreProgress({ data: points, lastUpdated: Date.now() }, settings.plKey);
-    const balanceNote =
-      Object.keys(mapping).length === 0
-        ? 'No accounts mapped, so Current Finances was not updated. Use "Map accounts".'
-        : `Updated ${updated} account balance(s).`;
-    return { ok: true, detail: `Seeded ${points.length} months of history. ${balanceNote}` };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }

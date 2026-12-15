@@ -11,8 +11,8 @@ const actual = (id: string, name = id): ActualAccount => ({
 const pl = (id: string, name = id): PlAccountRef => ({
   id,
   name,
+  kind: 'account',
   type: 'savings',
-  category: 'savings',
 });
 
 describe('reconcile', () => {

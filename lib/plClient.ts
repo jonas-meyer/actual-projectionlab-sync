@@ -1,11 +1,10 @@
 // Calls window.projectionlabPluginAPI by injecting into the PL tab's MAIN world.
 import { PL_HOST_MATCHES } from './projectionlab';
-import type { PlAccount, PlAccountRef, PlCategory, PlExportData, PlProgress } from './types';
+import type { PlAccountRef, PlAccountValues, PlKind } from './types';
 
 type PlOp =
-  | { method: 'exportData'; key: string }
-  | { method: 'updateAccount'; id: string; field: 'balance' | 'amount'; value: number; key: string }
-  | { method: 'restoreProgress'; progress: PlProgress; key: string };
+  | { method: 'getAccounts'; key: string }
+  | { method: 'updateAccountValues'; accountId: string; values: PlAccountValues; key: string };
 
 type CallResult = { ok: true; data: unknown } | { ok: false; error: string };
 
@@ -44,15 +43,14 @@ async function pageCall(op: PlOp): Promise<CallResult> {
     })();
 
     switch (op.method) {
-      case 'exportData':
-        return { ok: true, data: await api.exportData({ key: op.key }) };
-      case 'updateAccount': {
-        const patch = op.field === 'amount' ? { amount: op.value } : { balance: op.value };
-        await api.updateAccount(op.id, patch, { key: op.key });
-        return { ok: true, data: null };
-      }
-      case 'restoreProgress':
-        await api.restoreProgress(op.progress, { key: op.key });
+      case 'getAccounts':
+        return { ok: true, data: await api.getAccounts({ key: op.key }) };
+      case 'updateAccountValues':
+        await api.updateAccountValues({
+          accountId: op.accountId,
+          values: op.values,
+          key: op.key,
+        });
         return { ok: true, data: null };
       default:
         return { ok: false, error: 'Unknown method' };
@@ -62,39 +60,28 @@ async function pageCall(op: PlOp): Promise<CallResult> {
   }
 }
 
-export async function exportData(plKey: string): Promise<PlExportData> {
-  return (await run({ method: 'exportData', key: plKey })) as PlExportData;
-}
-
+// PL leaves archived accounts out of this list.
 export async function listPlAccounts(plKey: string): Promise<PlAccountRef[]> {
-  const { today } = await exportData(plKey);
-  const groups: [PlAccount[], PlCategory][] = [
-    [today.savingsAccounts, 'savings'],
-    [today.investmentAccounts, 'investment'],
-    [today.assets, 'asset'],
-    [today.debts, 'debt'],
-  ];
-  return groups.flatMap(([accounts, category]) =>
-    accounts.map((a) => ({ id: a.id, name: a.name, type: a.type, category })),
-  );
+  const accounts = (await run({ method: 'getAccounts', key: plKey })) as PlAccountRef[];
+  return accounts.map(({ id, name, kind, type }) => ({ id, name, kind, type }));
 }
 
-// PL debt accounts have no `balance`: store the owed amount as positive `amount` (so negate).
-export async function updateAccount(
+// PL keeps a real asset's worth under `value`, and a debt's `balance` as a positive amount owed.
+export function valuesFor(kind: PlKind, valueDollars: number): PlAccountValues {
+  if (kind === 'debt') return { balance: -valueDollars };
+  if (kind === 'real-asset') return { value: valueDollars };
+  return { balance: valueDollars };
+}
+
+export async function updateAccountValues(
   account: PlAccountRef,
   valueDollars: number,
   plKey: string,
 ): Promise<void> {
-  const isDebt = account.category === 'debt';
   await run({
-    method: 'updateAccount',
-    id: account.id,
-    field: isDebt ? 'amount' : 'balance',
-    value: isDebt ? -valueDollars : valueDollars,
+    method: 'updateAccountValues',
+    accountId: account.id,
+    values: valuesFor(account.kind, valueDollars),
     key: plKey,
   });
-}
-
-export async function restoreProgress(progress: PlProgress, plKey: string): Promise<void> {
-  await run({ method: 'restoreProgress', progress, key: plKey });
 }
