@@ -2,8 +2,6 @@ import type { ActualAccount, Mapping, PlAccountRef } from './types';
 
 export interface ReconcileResult {
   valid: Mapping;
-  staleActualIds: string[];
-  stalePlIds: string[];
   unmappedActual: ActualAccount[];
   unmappedPl: PlAccountRef[];
 }
@@ -17,32 +15,24 @@ export function reconcile(
   const plIds = new Set(plAccounts.map((p) => p.id));
 
   const valid: Mapping = {};
-  const staleActualIds: string[] = [];
-  const stalePlIds = new Set<string>();
   const mappedActualIds = new Set<string>();
   const mappedPlIds = new Set<string>();
 
   for (const [actualId, plId] of Object.entries(mapping)) {
-    if (actualIds.has(actualId) && plIds.has(plId)) {
-      valid[actualId] = plId;
-      mappedActualIds.add(actualId);
-      mappedPlIds.add(plId);
-      continue;
-    }
-    if (!actualIds.has(actualId)) staleActualIds.push(actualId);
-    if (!plIds.has(plId)) stalePlIds.add(plId);
+    if (!actualIds.has(actualId) || !plIds.has(plId)) continue;
+    valid[actualId] = plId;
+    mappedActualIds.add(actualId);
+    mappedPlIds.add(plId);
   }
 
   return {
     valid,
-    staleActualIds,
-    stalePlIds: [...stalePlIds],
     unmappedActual: actualAccounts.filter((a) => !mappedActualIds.has(a.id)),
     unmappedPl: plAccounts.filter((p) => !mappedPlIds.has(p.id)),
   };
 }
 
-// Link unmapped accounts by exact (case-insensitive, trimmed) name; skip ambiguous names.
+// A name shared by two PL accounts is ambiguous, so it links nothing.
 export function autoLinkByName(
   unmappedActual: ActualAccount[],
   unmappedPl: PlAccountRef[],
@@ -61,7 +51,7 @@ export function autoLinkByName(
   return links;
 }
 
-// Several Actual accounts can map to one PL account; sum their amounts. Unknown ones skipped.
+// Several Actual accounts can map to one PL account. Accounts with no balance are left out.
 export function sumBalancesByPlAccount(
   mapping: Mapping,
   currentByActualId: Map<string, number>,

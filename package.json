@@ -1,6 +1,6 @@
 {
   "name": "actual-projectionlab-sync",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Browser extension that syncs Actual Budget account balances into ProjectionLab via the actual-http-api bridge.",
   "type": "module",
   "license": "MIT",
@@ -19,14 +19,15 @@
     "postinstall": "wxt prepare"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.11",
-    "@webext-core/fake-browser": "^1.5.2",
-    "@wxt-dev/auto-icons": "^1.1.1",
+    "@biomejs/biome": "^2.6.11",
+    "@webext-core/fake-browser": "^2.0.2",
+    "@wxt-dev/auto-icons": "^2.0.0",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.11",
-    "wxt": "^0.20.27"
+    "vite": "^8.4.3",
+    "vitest": "^4.1.12",
+    "wxt": "^0.21.5"
   },
   "dependencies": {
-    "@webext-core/messaging": "^3.0.2"
+    "@webext-core/messaging": "^3.0.3"
   }
 }
