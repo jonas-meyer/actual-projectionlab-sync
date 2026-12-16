@@ -22,7 +22,8 @@ Actual -> actual-http-api bridge -> extension -> ProjectionLab
 
 On the options page, map each Actual account to a ProjectionLab account. Several Actual
 accounts can share one ProjectionLab account, and the extension writes their combined
-balance. Unmapped accounts are not synced.
+balance. Unmapped accounts are not synced. Accounts closed in Actual are not listed, and
+links to them are removed the next time you open the options page.
 
 Group accounts that ProjectionLab should treat the same way, such as all current accounts
 into one cash account. Keep them separate only where growth or tax treatment differs.

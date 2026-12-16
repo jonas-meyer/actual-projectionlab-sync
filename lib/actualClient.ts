@@ -33,8 +33,9 @@ function budgetBase(settings: Settings): string {
   return `${base}/v1/budgets/${encodeURIComponent(settings.syncId)}`;
 }
 
+// Closing an account in Actual transfers its balance out, so closed accounts have nothing to sync.
 export function listAccounts(settings: Settings): Promise<ActualAccount[]> {
-  return getData<ActualAccount[]>(`${budgetBase(settings)}/accounts`, settings);
+  return getData<ActualAccount[]>(`${budgetBase(settings)}/accounts?exclude_closed=true`, settings);
 }
 
 function runQuery<T>(settings: Settings, query: object): Promise<T> {
