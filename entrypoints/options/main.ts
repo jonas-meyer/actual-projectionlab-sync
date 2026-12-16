@@ -68,7 +68,7 @@ async function renderMapping(
     row.insertCell().textContent = account.name;
 
     const select = document.createElement('select');
-    select.add(new Option('Unmapped (coarse default)', ''));
+    select.add(new Option('Unmapped', ''));
     for (const pl of plAccounts) {
       select.add(new Option(`${pl.name} (${pl.type})`, pl.id));
     }

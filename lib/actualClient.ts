@@ -1,12 +1,6 @@
 // actual-http-api bridge client. Responses wrap the payload in `{ data }`. run-query is an
 // experimental bridge op (EXPERIMENTAL_OPERATIONS_ENABLED, on by default; deploy/ sets it).
-import type {
-  AccountBalance,
-  ActualAccount,
-  ActualResponse,
-  MonthlyDelta,
-  Settings,
-} from './types';
+import type { AccountBalance, ActualAccount, ActualResponse, Settings } from './types';
 
 function headers(settings: Settings): Record<string, string> {
   const h: Record<string, string> = { 'x-api-key': settings.apiKey };
@@ -51,21 +45,12 @@ function runQuery<T>(settings: Settings, query: object): Promise<T> {
   });
 }
 
-// `until` drops future-dated txns, matching the balance Actual displays.
+// Actual's displayed balance leaves out future-dated transactions, hence `until`.
 export function getAccountBalances(settings: Settings, until: string): Promise<AccountBalance[]> {
   return runQuery(settings, {
     table: 'transactions',
     filter: { date: { $lte: until } },
     groupBy: ['account'],
     select: ['account', { balance: { $sum: '$amount' } }],
-  });
-}
-
-export function getMonthlyDeltas(settings: Settings, until: string): Promise<MonthlyDelta[]> {
-  return runQuery(settings, {
-    table: 'transactions',
-    filter: { date: { $lte: until } },
-    groupBy: ['account', { $month: '$date' }],
-    select: ['account', { month: { $month: '$date' } }, { delta: { $sum: '$amount' } }],
   });
 }

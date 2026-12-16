@@ -1,17 +1,18 @@
 # Actual Budget → ProjectionLab Sync
 
-A Chrome + Firefox extension that syncs account balances from a self-hosted
+A Chrome and Firefox extension that syncs account balances from a self-hosted
 [Actual Budget](https://actualbudget.org/) instance into
-[ProjectionLab](https://projectionlab.com/) via its Plugin API.
+[ProjectionLab](https://projectionlab.com/) through its Plugin API.
 
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/ejjcchainadahjmdoglfjnlbdgjoimcm?label=Chrome%20Web%20Store&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/ejjcchainadahjmdoglfjnlbdgjoimcm)
 [![Firefox Add-ons](https://img.shields.io/amo/v/actual-projectionlab-sync?label=Firefox%20Add-ons&logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/actual-projectionlab-sync/)
 
 ## How it works
 
-Actual has no browser-callable API, so a small server-side bridge
-([`jhonderson/actual-http-api`](https://github.com/jhonderson/actual-http-api))
-re-exposes it over HTTP. See [`deploy/`](./deploy) for setup.
+Actual has no API a browser can call, so a small server-side bridge
+([`jhonderson/actual-http-api`](https://github.com/jhonderson/actual-http-api)) exposes it
+over HTTP. The extension reads balances from the bridge and writes them into ProjectionLab,
+which has to be open in a tab. See [`deploy/`](./deploy) for bridge setup.
 
 ```text
 Actual -> actual-http-api bridge -> extension -> ProjectionLab
@@ -19,51 +20,43 @@ Actual -> actual-http-api bridge -> extension -> ProjectionLab
 
 ## Account mapping
 
-Map each Actual account to a ProjectionLab account on the options page; the extension sums
-the Actual balances mapped to each PL account and writes that one total. Map by behavior,
-not one-to-one: group accounts the projection treats alike (e.g. all current accounts into
-one cash account) and split only where growth or tax treatment differs. Unmapped accounts
-still count toward historical net worth (bucketed coarsely by balance sign) but aren't
-pushed to Current Finances.
+On the options page, map each Actual account to a ProjectionLab account. Several Actual
+accounts can share one ProjectionLab account, and the extension writes their combined
+balance. Unmapped accounts are not synced.
 
-Credit cards you pay off monthly: map them to your **cash** account, not a debt account.
-ProjectionLab treats a paid-monthly card as an expense, so netting its negative balance into
-cash keeps net worth exact with no debt line that never pays down. Use a PL debt account only
-for debt you actually carry (mortgage, loan).
+Group accounts that ProjectionLab should treat the same way, such as all current accounts
+into one cash account. Keep them separate only where growth or tax treatment differs.
 
-## ProjectionLab API limitation
-
-PL stores net-worth history as eight fixed buckets, but the Plugin API exposes an account's
-`type`, not the bucket it resolves to. So backfilled history is bucketed only by PL account
-category (savings, investment, asset, debt). The net-worth total stays exact and Current
-Finances shows the full tax split (PL computes it live); only the historical tax-composition
-is coarsened. A Plugin API method to classify accounts would let the extension rebuild the
-full split.
+Map a credit card you pay off every month to your cash account, not to a debt account.
+ProjectionLab models such a card as an expense, so adding its negative balance to cash keeps
+net worth correct without a debt that never gets paid down. Use a debt account for debt you
+carry, such as a mortgage or loan.
 
 ## Develop
 
-Built with [WXT](https://wxt.dev) + TypeScript.
+Built with [WXT](https://wxt.dev) and TypeScript.
 
 ```bash
 pnpm install    # deps + generated types
-pnpm dev        # Chrome, hot-reload (Firefox: load .output/firefox-mv3 via about:debugging)
-pnpm build      # package for the stores (build:firefox for the Firefox MV3 build)
+pnpm dev        # Chrome with hot reload
+pnpm build      # Chrome build in .output/chrome-mv3
+pnpm build:firefox  # Firefox build in .output/firefox-mv3, load it via about:debugging
 ```
 
 ## Release
 
-Releases are tag-driven. Bump `version` in `package.json`, commit, then tag it:
+Bump `version` in `package.json`, commit, then tag the commit and push the tag:
 
 ```bash
 git tag v1.0.0 && git push origin v1.0.0
 ```
 
-The tag runs [`release.yml`](./.github/workflows/release.yml): it rejects a tag that disagrees
-with `package.json`, builds both zips, attests their provenance, creates the GitHub Release,
-and submits to both stores. Neither store accepts a version it already lists, so the version
-bump is what makes a release possible; the tag only triggers it.
+The tag runs [`release.yml`](./.github/workflows/release.yml), which fails if the tag and
+`package.json` disagree. Otherwise it builds both zips, attests their provenance, creates the
+GitHub Release, and submits to both stores. Neither store accepts a version number it has
+already published, so every release needs a new one.
 
 ## Disclaimer
 
-Independent, unofficial project. Not affiliated with, endorsed by, or sponsored by Actual
-Budget or ProjectionLab; both names are the property of their respective owners.
+An independent, unofficial project, not affiliated with, endorsed by, or sponsored by Actual
+Budget or ProjectionLab. Both names belong to their respective owners.
