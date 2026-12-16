@@ -22,12 +22,12 @@
     "@biomejs/biome": "^2.6.11",
     "@webext-core/fake-browser": "^2.0.2",
     "@wxt-dev/auto-icons": "^2.0.0",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vite": "^8.4.3",
-    "vitest": "^4.1.12",
+    "vitest": "^5.1.2",
     "wxt": "^0.21.5"
   },
   "dependencies": {
-    "@webext-core/messaging": "^3.0.3"
+    "@webext-core/messaging": "^4.0.2"
   }
 }
