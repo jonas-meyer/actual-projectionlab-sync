@@ -54,6 +54,10 @@ button {
   color: var(--pl-btn-text);
   cursor: pointer;
 }
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 button:not(:disabled):hover {
   background: var(--pl-btn-hover);
 }
@@ -64,10 +68,6 @@ button.primary {
 }
 button.primary:not(:disabled):hover {
   background: var(--pl-primary-hover);
-}
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 input,
