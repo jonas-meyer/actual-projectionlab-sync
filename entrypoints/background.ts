@@ -97,8 +97,8 @@ async function reconcileMapping(
   accounts: ActualAccount[],
   plAccounts: PlAccountRef[],
 ): Promise<string> {
-  // Don't prune against an empty list (PL still loading would look "all stale").
-  if (accounts.length === 0 || plAccounts.length === 0) return '';
+  // PL returns nothing while it is still loading, which would make every link look stale.
+  if (plAccounts.length === 0) return '';
   const mapping = await store.mapping.getValue();
   const { valid, unmappedActual, unmappedPl } = reconcile(mapping, accounts, plAccounts);
   const links = autoLinkByName(unmappedActual, unmappedPl);
